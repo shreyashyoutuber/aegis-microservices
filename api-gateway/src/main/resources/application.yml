@@ -10,15 +10,6 @@ spring:
         locator:
           enabled: true
           lower-case-service-id: true
-      globalcors:
-        corsConfigurations:
-          '[/**]':
-            allowedOrigins:
-              - http://localhost:5173
-              - http://127.0.0.1:5173
-            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
-            allowedHeaders: [Authorization, Content-Type, Accept]
-            allowCredentials: true
       routes:
         # Auth Service Route
         - id: auth-service
@@ -37,21 +28,6 @@ spring:
           uri: lb://RESOURCE-SERVICE
           predicates:
             - Path=/resources/**
-
-        # Response Service Route (Dispatch)
-        - id: response-service
-          uri: lb://RESPONSE-SERVICE
-          predicates:
-            - Path=/dispatch/**
-
-        # Broadcast Service Route
-        - id: broadcast-service
-          uri: lb://RESPONSE-SERVICE
-          predicates:
-            - Path=/api/broadcast/**
-
-jwt:
-  secret: YWVnaXNlbWVyZ2VuY3lyZXNwb25zZXN5c3RlbXNlY3JldGtleWZvcmp3dHRva2VuMjAyNg==
 
 eureka:
   client:
