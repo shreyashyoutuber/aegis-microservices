@@ -12,8 +12,4 @@ target/
 .project 
 .settings/ 
 .factorypath 
-*.class
-frontend/node_modules/
-frontend/dist/
-logs/
-*/bin/
+*.class 
