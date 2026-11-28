@@ -470,6 +470,18 @@ function App() {
     setError("");
   };
 
+  function requireAuthentication(actionName) {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setError(`Sign in before ${actionName}. Open Settings to login or register.`);
+      setActivePage("Settings");
+      return false;
+    }
+
+    return true;
+  }
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>

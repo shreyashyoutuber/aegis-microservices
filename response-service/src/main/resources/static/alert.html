@@ -206,6 +206,7 @@
             <p style="font-size: 0.9rem; color: #8b949e; line-height: 1.4;">Tap below to arm your device for government emergency alerts.</p>
 
             <button class="btn-enable" id="enableBtn" onclick="armListener()">ARM FULL-SCREEN ALERT</button>
+            <button class="btn-enable" style="margin-top: 12px; background: linear-gradient(135deg, #da3633, #b62324);" onclick="triggerTestAlert()">🚨 TEST POP-UP NOW</button>
         </div>
     </div>
 
@@ -230,6 +231,19 @@
     <script>
         let audioCtx = null;
         let sirenInterval = null;
+
+        window.addEventListener("DOMContentLoaded", function() {
+            connectSse();
+        });
+
+        function triggerTestAlert() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {}
+            }
+            triggerCellBroadcast("🚨 EXTREME DISASTER ALERT", "India, launches Cell Broadcast using indigenous technology for instant disaster alerting.\n\nAlert citizens, safe nation. This is a live demonstration of the AEGIS emergency pop-up system.\n\nसतर्क नागरिक, सुरक्षित राष्ट्र।");
+        }
 
         function armListener() {
             // Request Native Fullscreen mode to hide browser address bar!

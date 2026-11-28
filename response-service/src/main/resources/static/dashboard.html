@@ -296,17 +296,20 @@
 
     <script>
         let totalDispatches = 0;
-        const LAPTOP_IP = "10.123.32.234"; // Current IP Address
 
         function updateReceiverUrl() {
-            let host = window.location.host;
-            if (host.includes("localhost") || host.includes("127.0.0.1")) {
-                host = LAPTOP_IP + ":8083";
+            const receiverUrlText = document.getElementById('receiverUrlText');
+            const qrImg = document.getElementById('qrImg');
+
+            if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+                receiverUrlText.innerText = "Open this dashboard using your computer's LAN address to generate a phone-ready QR code.";
+                qrImg.removeAttribute('src');
+                return;
             }
-            const fullUrl = window.location.protocol + "//" + host + "/alert.html";
-            
-            document.getElementById('receiverUrlText').innerText = fullUrl;
-            document.getElementById('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(fullUrl)}`;
+
+            const fullUrl = window.location.protocol + "//" + window.location.host + "/alert.html";
+            receiverUrlText.innerText = fullUrl;
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(fullUrl)}`;
         }
 
         function pollSubscribers() {

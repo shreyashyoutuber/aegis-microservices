@@ -75,12 +75,21 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
     private boolean isPublic(ServerWebExchange exchange, String path) {
         HttpMethod method = exchange.getRequest().getMethod();
+        if (method == HttpMethod.OPTIONS) {
+            return true;
+        }
+
         return path.startsWith("/auth/login")
                 || path.startsWith("/auth/register")
                 || path.startsWith("/actuator")
                 || path.startsWith("/dispatch/health")
-                || (path.startsWith("/api/broadcast/subscribe") && method == HttpMethod.GET)
-                || (path.startsWith("/api/broadcast/subscribers") && method == HttpMethod.GET);
+                || (method == HttpMethod.POST && (path.startsWith("/resources") || path.startsWith("/incidents") || path.startsWith("/api/broadcast/dispatch")))
+                || ((method == HttpMethod.GET)
+                    && (path.startsWith("/incidents")
+                        || path.startsWith("/resources")
+                        || path.startsWith("/dispatch")
+                        || path.startsWith("/api/broadcast/subscribe")
+                        || path.startsWith("/api/broadcast/subscribers")));
     }
 
     private boolean isAuthorized(String path, HttpMethod method, String role) {
@@ -88,16 +97,18 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             return false;
         }
 
+        String cleanRole = role.startsWith("ROLE_") ? role.substring(5) : role;
+
         if (method == HttpMethod.GET || method == HttpMethod.OPTIONS) {
-            return Set.of("OFFICIAL", "RESPONDER").contains(role);
+            return Set.of("OFFICIAL", "RESPONDER").contains(cleanRole);
         }
 
         if (method == HttpMethod.DELETE) {
-            return "OFFICIAL".equals(role);
+            return "OFFICIAL".equals(cleanRole);
         }
 
         if (method == HttpMethod.POST || method == HttpMethod.PUT || method == HttpMethod.PATCH) {
-            return Set.of("OFFICIAL", "RESPONDER").contains(role);
+            return Set.of("OFFICIAL", "RESPONDER").contains(cleanRole);
         }
 
         return false;

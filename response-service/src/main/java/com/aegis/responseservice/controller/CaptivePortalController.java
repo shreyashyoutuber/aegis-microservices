@@ -22,6 +22,7 @@ public class CaptivePortalController {
      * Intercept Android, iOS, Windows Captive Portal Probes
      */
     @GetMapping({
+        "/",
         "/generate_204", 
         "/gen_204", 
         "/connecttest.txt",
