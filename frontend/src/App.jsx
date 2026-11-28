@@ -28,6 +28,18 @@ import {
   createIncident as createIncidentApi,
   updateIncidentStatus as updateIncidentStatusApi,
 } from "./api/incidents";
+import {
+  getResources,
+  createResource,
+  updateResourceStatus,
+  deleteResource,
+} from "./api/resources";
+import {
+  getDispatches,
+  createDispatch,
+  updateDispatchStatus,
+} from "./api/dispatch";
+import { login, register } from "./api/auth";
 
 const navigation = [
   { label: "Overview", icon: LayoutDashboard },
@@ -137,6 +149,22 @@ function App() {
   const [newDescription, setNewDescription] = useState("");
   const [newType, setNewType] = useState("ACCIDENT");
 
+  const [resources, setResources] = useState([]);
+  const [dispatches, setDispatches] = useState([]);
+  const [resourceName, setResourceName] = useState("");
+  const [resourceType, setResourceType] = useState("AMBULANCE");
+  const [resourceLocation, setResourceLocation] = useState("");
+  const [resourceContact, setResourceContact] = useState("");
+  const [dispatchIncidentId, setDispatchIncidentId] = useState("");
+  const [dispatchResourceId, setDispatchResourceId] = useState("");
+  const [dispatchNotes, setDispatchNotes] = useState("");
+  const [authUsername, setAuthUsername] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authRole, setAuthRole] = useState("OFFICIAL");
+  const [authenticatedUser, setAuthenticatedUser] = useState(
+    localStorage.getItem("username") || ""
+  );
+
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
@@ -173,6 +201,24 @@ function App() {
   useEffect(() => {
     loadIncidents();
   }, [loadIncidents]);
+
+  const loadOperations = useCallback(async () => {
+    try {
+      const [resourceData, dispatchData] = await Promise.all([
+        getResources(),
+        getDispatches(),
+      ]);
+      setResources(Array.isArray(resourceData) ? resourceData : []);
+      setDispatches(Array.isArray(dispatchData) ? dispatchData : []);
+      setBackendConnected(true);
+    } catch (err) {
+      setBackendConnected(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOperations();
+  }, [loadOperations]);
 
   const activeIncidents = incidents.filter(
     (incident) =>
@@ -299,6 +345,124 @@ function App() {
     }
   }
 
+  async function handleCreateResource(event) {
+    event.preventDefault();
+    if (!resourceName.trim() || !resourceLocation.trim()) {
+      setError("Resource name and location are required.");
+      return;
+    }
+    try {
+      await createResource({
+        name: resourceName.trim(),
+        type: resourceType,
+        location: resourceLocation.trim(),
+        contactInfo: resourceContact.trim(),
+      });
+      await loadOperations();
+      setResourceName("");
+      setResourceLocation("");
+      setResourceContact("");
+      setNotice("Resource created successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || err.message || "Could not create resource."
+      );
+    }
+  }
+
+  async function handleResourceStatus(id, status) {
+    try {
+      await updateResourceStatus(id, status);
+      await loadOperations();
+      setNotice(`Resource status updated to ${status}.`);
+    } catch (err) {
+      setError(
+        err.response?.data?.error || err.message || "Could not update resource."
+      );
+    }
+  }
+
+  async function handleDeleteResource(id) {
+    try {
+      await deleteResource(id);
+      await loadOperations();
+      setNotice("Resource deleted successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || err.message || "Could not delete resource."
+      );
+    }
+  }
+
+  async function handleCreateDispatch(event) {
+    event.preventDefault();
+    if (!dispatchIncidentId || !dispatchResourceId) {
+      setError("Select both an incident and a resource.");
+      return;
+    }
+    try {
+      await createDispatch({
+        incidentId: Number(dispatchIncidentId),
+        resourceId: Number(dispatchResourceId),
+        notes: dispatchNotes.trim(),
+      });
+      await loadOperations();
+      await loadIncidents();
+      setDispatchIncidentId("");
+      setDispatchResourceId("");
+      setDispatchNotes("");
+      setNotice("Dispatch created successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.error || err.message || "Could not create dispatch."
+      );
+    }
+  }
+
+  async function handleDispatchStatus(id, status) {
+    try {
+      await updateDispatchStatus(id, status);
+      await loadOperations();
+      setNotice(`Dispatch status updated to ${status}.`);
+    } catch (err) {
+      setError(
+        err.response?.data?.error || err.message || "Could not update dispatch."
+      );
+    }
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    try {
+      const data = await login(authUsername, authPassword);
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("username", data.username);
+      setAuthenticatedUser(data.username);
+      setAuthPassword("");
+      setNotice(`Signed in as ${data.username}.`);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || "Login failed.");
+    }
+  }
+
+  async function handleRegister(event) {
+    event.preventDefault();
+    try {
+      await register(authUsername, authPassword, authRole);
+      setAuthPassword("");
+      setNotice("Account registered successfully. You can now sign in.");
+    } catch (err) {
+      setError(err.response?.data || err.message || "Registration failed.");
+    }
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
+    setAuthenticatedUser("");
+    setNotice("Signed out.");
+  }
+
   const closeCreateForm = () => {
     if (creating) return;
 
@@ -401,16 +565,22 @@ function App() {
           </div>
           <p>
             {backendConnected
-              ? "Connected to the incident API"
+              ? "Connected to MySQL-backed APIs"
               : "Spring Boot API connection"}
           </p>
         </div>
 
         <div className="sidebar-profile">
-          <div className="profile-avatar">SR</div>
+          <div className="profile-avatar">
+            {(authenticatedUser || "SO").slice(0, 2).toUpperCase()}
+          </div>
           <div className="profile-info">
-            <strong>System Operator</strong>
-            <span>Operations team</span>
+            <strong>{authenticatedUser || "System Operator"}</strong>
+            <span>
+              {authenticatedUser
+                ? "Authenticated user"
+                : "Operations team"}
+            </span>
           </div>
           <ChevronDown size={17} className="profile-chevron" />
         </div>
@@ -1048,58 +1218,75 @@ function App() {
           )}
 
           {activePage === "Resources" && (
-            <section className="panel placeholder-panel">
-              <div className="placeholder-icon">
-                <Truck size={30} />
+            <section className="panel">
+              <div className="panel-header">
+                <div><h2>Resource management</h2><p>Persistent rescue resources from MySQL</p></div>
               </div>
-              <h2>Resource management</h2>
-              <p>
-                This section is ready to connect to your Spring Boot Resource
-                Service. The incident API is integrated first.
-              </p>
-              <div className="placeholder-tag">Resource integration pending</div>
+              <form onSubmit={handleCreateResource} className="incident-form" style={{ margin: "16px" }}>
+                <label>Resource name<input value={resourceName} onChange={(e) => setResourceName(e.target.value)} placeholder="Ambulance-101" required /></label>
+                <label>Type<select value={resourceType} onChange={(e) => setResourceType(e.target.value)}>{["AMBULANCE","FIRE_TRUCK","POLICE_CAR","RESCUE_BOAT","HELICOPTER","MEDICAL_TEAM"].map((value) => <option key={value}>{value}</option>)}</select></label>
+                <label>Location<input value={resourceLocation} onChange={(e) => setResourceLocation(e.target.value)} placeholder="Central station" required /></label>
+                <label>Contact<input value={resourceContact} onChange={(e) => setResourceContact(e.target.value)} placeholder="Radio Channel 5" /></label>
+                <button className="primary-button" type="submit">Add resource</button>
+              </form>
+              <div className="table-wrap"><table className="incident-table"><thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                {resources.map((resource) => (
+                  <tr key={resource.id}><td>{resource.name}</td><td>{resource.type}</td><td>{resource.location}</td><td>{resource.status}</td><td>
+                    <select value={resource.status} onChange={(e) => handleResourceStatus(resource.id, e.target.value)}>
+                      {["AVAILABLE","DEPLOYED","MAINTENANCE","RETIRED"].map((status) => <option key={status}>{status}</option>)}
+                    </select>{" "}<button className="text-button danger" onClick={() => handleDeleteResource(resource.id)}>Delete</button>
+                  </td></tr>
+                ))}
+              </tbody></table></div>
+              {resources.length === 0 && <div className="empty-state"><p>No resources found.</p></div>}
             </section>
           )}
 
           {activePage === "Response Teams" && (
-            <section className="panel placeholder-panel">
-              <div className="placeholder-icon">
-                <Users size={30} />
-              </div>
-              <h2>Response teams</h2>
-              <p>
-                Team information will be shown here if supported by your
-                backend services.
-              </p>
-              <div className="placeholder-tag">Integration pending</div>
+            <section className="panel">
+              <div className="panel-header"><div><h2>Response Teams</h2><p>Create and monitor dispatch assignments</p></div></div>
+              <form onSubmit={handleCreateDispatch} className="incident-form" style={{ margin: "16px" }}>
+                <label>Incident<select value={dispatchIncidentId} onChange={(e) => setDispatchIncidentId(e.target.value)} required><option value="">Select incident</option>{incidents.filter((item) => item.status !== "CLOSED").map((item) => <option key={item.backendId} value={item.backendId}>{item.id} - {item.title}</option>)}</select></label>
+                <label>Resource<select value={dispatchResourceId} onChange={(e) => setDispatchResourceId(e.target.value)} required><option value="">Select available resource</option>{resources.filter((item) => item.status === "AVAILABLE").map((item) => <option key={item.id} value={item.id}>{item.name} - {item.location}</option>)}</select></label>
+                <label>Notes<textarea value={dispatchNotes} onChange={(e) => setDispatchNotes(e.target.value)} placeholder="Dispatch instructions" rows={3} /></label>
+                <button className="primary-button" type="submit">Create dispatch</button>
+              </form>
+              <div className="table-wrap"><table className="incident-table"><thead><tr><th>ID</th><th>Incident</th><th>Resource</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                {dispatches.map((dispatch) => <tr key={dispatch.id}><td>DSP-{dispatch.id}</td><td>{dispatch.incidentTitle}</td><td>{dispatch.resourceName}</td><td>{dispatch.status}</td><td><select value={dispatch.status} onChange={(e) => handleDispatchStatus(dispatch.id, e.target.value)}>{["DISPATCHED","IN_TRANSIT","ON_SCENE","COMPLETED","CANCELLED"].map((status) => <option key={status}>{status}</option>)}</select></td></tr>)}
+              </tbody></table></div>
+              {dispatches.length === 0 && <div className="empty-state"><p>No dispatch records found.</p></div>}
             </section>
           )}
 
           {activePage === "Activity Logs" && (
-            <section className="panel placeholder-panel">
-              <div className="placeholder-icon">
-                <Activity size={30} />
-              </div>
-              <h2>Activity logs</h2>
-              <p>
-                This page can display real service events when an activity-log
-                API is available.
-              </p>
-              <div className="placeholder-tag">Integration pending</div>
+            <section className="panel">
+              <div className="panel-header"><div><h2>Activity Logs</h2><p>Recent incident and dispatch activity</p></div></div>
+              <div className="table-wrap"><table className="incident-table"><thead><tr><th>Time</th><th>Activity</th><th>Details</th></tr></thead><tbody>
+                {dispatches.map((dispatch) => <tr key={`dispatch-${dispatch.id}`}><td>{dispatch.dispatchedAt ? new Date(dispatch.dispatchedAt).toLocaleString() : "-"}</td><td>Dispatch</td><td>{dispatch.resourceName} → {dispatch.incidentTitle} ({dispatch.status})</td></tr>)}
+                {incidents.map((incident) => <tr key={`incident-${incident.backendId}`}><td>{incident.createdAt ? new Date(incident.createdAt).toLocaleString() : "-"}</td><td>Incident</td><td>{incident.title} at {incident.location} ({incident.status})</td></tr>)}
+              </tbody></table></div>
             </section>
           )}
 
           {activePage === "Settings" && (
-            <section className="panel placeholder-panel">
-              <div className="placeholder-icon">
-                <Settings size={30} />
+            <section className="panel">
+              <div className="panel-header"><div><h2>Authentication</h2><p>MySQL-backed AEGIS accounts</p></div></div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "16px", padding: "16px" }}>
+                <form onSubmit={handleLogin} className="incident-form">
+                  <h3>Sign in</h3>
+                  <label>Username<input value={authUsername} onChange={(e) => setAuthUsername(e.target.value)} required /></label>
+                  <label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} required /></label>
+                  <button className="primary-button" type="submit">Login</button>
+                </form>
+                <form onSubmit={handleRegister} className="incident-form">
+                  <h3>Register</h3>
+                  <label>Username<input value={authUsername} onChange={(e) => setAuthUsername(e.target.value)} required /></label>
+                  <label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} required /></label>
+                  <label>Role<select value={authRole} onChange={(e) => setAuthRole(e.target.value)}><option>OFFICIAL</option><option>RESPONDER</option></select></label>
+                  <button className="secondary-button" type="submit">Create account</button>
+                </form>
               </div>
-              <h2>Settings</h2>
-              <p>
-                Application preferences and authentication configuration will
-                be added after the corresponding backend APIs are verified.
-              </p>
-              <div className="placeholder-tag">Configuration pending</div>
+              {authenticatedUser && <div style={{ padding: "16px" }}><strong>Signed in:</strong> {authenticatedUser} <button className="text-button danger" onClick={handleLogout}>Logout</button></div>}
             </section>
           )}
 

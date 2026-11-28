@@ -1,6 +1,9 @@
 package com.aegis.incidentservice.dto;
 
 import com.aegis.incidentservice.model.IncidentType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * IncidentRequest - DTO for creating a new incident.
@@ -9,10 +12,21 @@ import com.aegis.incidentservice.model.IncidentType;
  */
 public class IncidentRequest {
 
+    @NotBlank(message = "Incident title is required")
+    @Size(max = 150, message = "Incident title must not exceed 150 characters")
     private String title;
+
+    @Size(max = 2000, message = "Description must not exceed 2000 characters")
     private String description;
+
+    @NotNull(message = "Incident type is required")
     private IncidentType type;
+
+    @NotBlank(message = "Incident location is required")
+    @Size(max = 200, message = "Location must not exceed 200 characters")
     private String location;
+
+    @NotBlank(message = "Reporter is required")
     private String reportedBy;
 
     // =============================================
