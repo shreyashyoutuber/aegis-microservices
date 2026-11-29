@@ -29,6 +29,16 @@ spring:
           predicates:
             - Path=/resources/**
 
+        - id: response-service-dispatch
+          uri: lb://RESPONSE-SERVICE
+          predicates:
+            - Path=/dispatch,/dispatch/**
+
+        - id: response-service-broadcast
+          uri: lb://RESPONSE-SERVICE
+          predicates:
+            - Path=/api/broadcast,/api/broadcast/**
+
 eureka:
   client:
     service-url:
